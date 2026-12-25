@@ -7,7 +7,11 @@ import io.github.mazilin.nautile.domain.model.AiRequest
 import io.github.mazilin.nautile.domain.model.AiRole
 import io.github.mazilin.nautile.domain.model.AiThinking
 import io.github.mazilin.nautile.domain.model.AiTurn
-import org.json.JSONException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Anthropic Messages API (`/v1/messages`) 请求序列化。
@@ -155,10 +159,22 @@ object AnthropicRequestJson {
 
     private fun validateObject(text: String, maxChars: Int) {
         if (text.length > maxChars) rejected()
-        try {
-            readProtocolObject(text)
-        } catch (_: JSONException) {
+        val element = try {
+            Json.parseToJsonElement(text)
+        } catch (_: SerializationException) {
             rejected()
+        } catch (_: IllegalArgumentException) {
+            rejected()
+        }
+        if (element !is JsonObject || exceedsMaxDepth(element, 0)) rejected()
+    }
+
+    private fun exceedsMaxDepth(element: JsonElement, depth: Int): Boolean {
+        if (depth > 32) return true
+        return when (element) {
+            is JsonObject -> element.values.any { exceedsMaxDepth(it, depth + 1) }
+            is JsonArray -> element.any { exceedsMaxDepth(it, depth + 1) }
+            else -> false
         }
     }
 
