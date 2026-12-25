@@ -32,7 +32,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run UI token static check
-        run: bash scripts/check_ui_tokens.sh
+        run: |
+          command -v rg >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep)
+          bash scripts/check_ui_tokens.sh
 
       - name: Build debug APK and run unit tests
         run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
